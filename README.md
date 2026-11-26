@@ -6,7 +6,7 @@ TypeScript on Node 24 (runs `.ts` directly, no build), Express, built-in SQLite,
 ## Run with Docker
     cp .env.example .env   # set ADMIN_PASSWORD
     docker compose up -d --build
-Open http://localhost:3000 and sign in as the admin. Under **Guests**, add a name and press
+Open http://localhost:3039 and sign in as the admin. Under **Guests**, add a name and press
 **Copy link**; send that link to the person. Opening it signs them in with no password, and the
 login lasts a year (renewed on every visit). If they lose it (new phone, cleared browser) they just
 open the link again. Under **Account** they can set their own password as a fallback, so they can
@@ -26,7 +26,7 @@ MAX_DURATION_SECONDS (default 3600), MAX_CONCURRENT (default 2), DB_PATH.
 
 A ready-made nginx site config is in `deploy/nginx.conf` (plain HTTP reverse proxy; run `certbot --nginx` afterwards to add HTTPS).
 With it, set `COOKIE_SECURE=true` and `TRUST_PROXY=true` in `.env`, and change the compose port to
-`"127.0.0.1:3000:3000"` so only nginx can reach the app.
+`"127.0.0.1:3039:3039"` so only nginx can reach the app.
 
 Put it behind HTTPS (and set COOKIE_SECURE=true) before exposing it to the internet.
 Only download content you have the right to.

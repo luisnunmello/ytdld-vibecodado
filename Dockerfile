@@ -11,5 +11,5 @@ ENV NODE_ENV=production DB_PATH=/data/app.db
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data
-EXPOSE 3000
+EXPOSE 3039
 CMD ["node", "src/server.ts"]
