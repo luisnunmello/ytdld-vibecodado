@@ -1,0 +1,21 @@
+services:
+  ytmp3:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      ADMIN_USER: ${ADMIN_USER:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}   # blank = random, printed in logs on first start
+      COOKIE_SECURE: ${COOKIE_SECURE:-false} # set true when served over HTTPS
+      # TRUST_PROXY: "true"                  # set when behind a reverse proxy
+      # MAX_DURATION_SECONDS: 3600
+    volumes:
+      - ytmp3-data:/data
+    tmpfs:
+      - /tmp
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  ytmp3-data:

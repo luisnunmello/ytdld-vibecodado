@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YT → MP3</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <h1>YT → MP3</h1>
+
+    <section id="auth" hidden>
+      <form id="login-form">
+        <h2 id="auth-title">Sign in</h2>
+        <input id="invite" placeholder="Invite code" autocomplete="off" hidden>
+        <input id="username" placeholder="Username" autocomplete="username" required>
+        <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+        <button id="auth-submit">Sign in</button>
+        <p class="error" id="auth-error"></p>
+      </form>
+    </section>
+
+    <section id="app" hidden>
+      <header>
+        <span id="who"></span>
+        <button id="logout" class="link">Sign out</button>
+      </header>
+
+      <form id="dl-form">
+        <input id="url" type="url" placeholder="Paste a YouTube link" required>
+        <button id="dl-btn">Convert</button>
+      </form>
+      <div id="progress" hidden>
+        <div class="bar"><div id="bar-fill"></div></div>
+        <p id="status"></p>
+      </div>
+      <p class="error" id="dl-error"></p>
+
+      <details id="admin" hidden>
+        <summary>Admin</summary>
+        <h3>Invites</h3>
+        <button id="new-invite">Create invite (7 days)</button>
+        <p id="invite-link"></p>
+        <ul id="invites"></ul>
+        <h3>Users</h3>
+        <ul id="users"></ul>
+      </details>
+    </section>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

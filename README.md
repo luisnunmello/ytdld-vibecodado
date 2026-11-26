@@ -1,0 +1,25 @@
+# YT → MP3
+
+Small invite-only web app: paste a YouTube link, get an MP3 (with tags and cover art).
+TypeScript on Node 24 (runs `.ts` directly, no build), Express, built-in SQLite, yt-dlp + ffmpeg.
+
+## Run with Docker
+    cp .env.example .env   # set ADMIN_PASSWORD
+    docker compose up -d --build
+Open http://localhost:3000, sign in as the admin, open **Admin → Create invite**, and send the
+link to the person you want to let in. Invites are single-use and expire after 7 days.
+If you leave ADMIN_PASSWORD blank, a random one is printed in `docker compose logs` on first start.
+
+YouTube changes often; if downloads break, rebuild to pull the latest yt-dlp:
+`docker compose build --no-cache && docker compose up -d`.
+
+## Run locally
+Needs Node 24+, `yt-dlp` and `ffmpeg` on PATH.
+    npm install && npm start      # npm run typecheck to check types
+
+## Config (env)
+ADMIN_USER / ADMIN_PASSWORD (first start only), COOKIE_SECURE, TRUST_PROXY, PORT,
+MAX_DURATION_SECONDS (default 3600), MAX_CONCURRENT (default 2), DB_PATH.
+
+Put it behind HTTPS (and set COOKIE_SECURE=true) before exposing it to the internet.
+Only download content you have the right to.
