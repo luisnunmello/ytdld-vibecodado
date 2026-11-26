@@ -76,14 +76,14 @@ export function currentUser(req: Request): User | undefined {
 
 export function requireUser(req: Request, res: Response, next: NextFunction) {
   const u = currentUser(req);
-  if (!u) return void res.status(401).json({ error: "Not signed in" });
+  if (!u) return void res.status(401).json({ error: "Você não está conectado" });
   res.locals.user = u;
   next();
 }
 
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   const u = res.locals.user as User;
-  if (!u.is_admin) return void res.status(403).json({ error: "Admins only" });
+  if (!u.is_admin) return void res.status(403).json({ error: "Apenas administradores" });
   next();
 }
 
@@ -99,7 +99,7 @@ export function rateLimit(max = 10, windowMs = 15 * 60_000) {
     const key = req.ip ?? "?";
     let a = attempts.get(key);
     if (!a || a.reset < now) attempts.set(key, (a = { n: 0, reset: now + windowMs }));
-    if (++a.n > max) return void res.status(429).json({ error: "Too many attempts, try later" });
+    if (++a.n > max) return void res.status(429).json({ error: "Muitas tentativas, tente mais tarde" });
     next();
   };
 }

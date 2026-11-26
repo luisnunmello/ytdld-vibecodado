@@ -23,7 +23,7 @@ app.use((req, res, next) => {
   // CSRF defence on top of SameSite=Strict: state-changing requests must be same-origin.
   if (req.method !== "GET" && req.method !== "HEAD") {
     const origin = req.headers.origin;
-    if (origin && new URL(origin).host !== req.headers.host) return void res.status(403).json({ error: "Bad origin" });
+    if (origin && new URL(origin).host !== req.headers.host) return void res.status(403).json({ error: "Origem inválida" });
   }
   next();
 });
@@ -43,10 +43,10 @@ app.get("/api/me", (req, res) => {
 
 app.post("/api/login", rateLimit(), async (req, res) => {
   const { username, password } = req.body ?? {};
-  if (!valid(username, 1, 64) || !valid(password, 1, 200)) return void res.status(400).json({ error: "Invalid credentials" });
+  if (!valid(username, 1, 64) || !valid(password, 1, 200)) return void res.status(400).json({ error: "Credenciais inválidas" });
   const u = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User | undefined;
   const ok = await verifyPassword(password, u?.pass_hash ?? null);
-  if (!u || !ok) return void res.status(401).json({ error: "Invalid username or password" });
+  if (!u || !ok) return void res.status(401).json({ error: "Usuário ou senha inválidos" });
   createSession(res, u.id);
   res.json({ user: publicUser(u) });
 });
@@ -54,9 +54,9 @@ app.post("/api/login", rateLimit(), async (req, res) => {
 // Passwordless sign-in through a personal access link.
 app.post("/api/redeem", rateLimit(), (req, res) => {
   const { key } = req.body ?? {};
-  if (!valid(key, 10, 100)) return void res.status(400).json({ error: "Invalid link" });
+  if (!valid(key, 10, 100)) return void res.status(400).json({ error: "Link inválido" });
   const u = db.prepare("SELECT * FROM users WHERE link_token = ?").get(key) as User | undefined;
-  if (!u) return void res.status(401).json({ error: "This link is no longer valid" });
+  if (!u) return void res.status(401).json({ error: "Este link não é mais válido" });
   createSession(res, u.id);
   res.json({ user: publicUser(u) });
 });
@@ -70,9 +70,9 @@ app.post("/api/logout", (req, res) => {
 app.post("/api/password", requireUser, rateLimit(), async (req, res) => {
   const u = res.locals.user as User;
   const { current, next } = req.body ?? {};
-  if (!valid(next, 8, 200)) return void res.status(400).json({ error: "Password must be at least 8 characters" });
+  if (!valid(next, 8, 200)) return void res.status(400).json({ error: "A senha deve ter pelo menos 8 caracteres" });
   if (u.pass_hash && !(valid(current, 1, 200) && (await verifyPassword(current, u.pass_hash))))
-    return void res.status(403).json({ error: "Current password is wrong" });
+    return void res.status(403).json({ error: "A senha atual está incorreta" });
   db.prepare("UPDATE users SET pass_hash = ? WHERE id = ?").run(await hashPassword(next), u.id);
   res.json({ ok: true });
 });
@@ -91,12 +91,12 @@ app.get("/api/guests", requireUser, requireAdmin, (_req, res) => {
 app.post("/api/guests", requireUser, requireAdmin, (req, res) => {
   const { name } = req.body ?? {};
   if (!valid(name, 2, 32) || !/^[A-Za-z0-9_.-]+$/.test(name))
-    return void res.status(400).json({ error: "Name: 2-32 chars, letters/numbers/._-" });
+    return void res.status(400).json({ error: "Nome: 2 a 32 caracteres, letras, números e ._-" });
   try {
     db.prepare("INSERT INTO users (username, link_token, is_admin, created_at) VALUES (?, ?, 0, ?)").run(name, newToken(), Date.now());
     res.json({ ok: true });
   } catch {
-    res.status(409).json({ error: "That name is taken" });
+    res.status(409).json({ error: "Esse nome já está em uso" });
   }
 });
 
@@ -117,9 +117,9 @@ app.delete("/api/guests/:id", requireUser, requireAdmin, (req, res) => {
 app.post("/api/jobs", requireUser, async (req, res) => {
   const user = res.locals.user as User;
   const url = parseYouTubeUrl(req.body?.url);
-  if (!url) return void res.status(400).json({ error: "Please enter a valid YouTube link" });
-  if (hasActiveJob(user.id)) return void res.status(429).json({ error: "You already have a download in progress" });
-  if (isBusy()) return void res.status(503).json({ error: "Server is busy, try again in a moment" });
+  if (!url) return void res.status(400).json({ error: "Digite um link válido do YouTube" });
+  if (hasActiveJob(user.id)) return void res.status(429).json({ error: "Você já tem um download em andamento" });
+  if (isBusy()) return void res.status(503).json({ error: "Servidor ocupado, tente novamente em instantes" });
   const job = await startJob(user.id, url);
   res.json({ id: job.id });
 });
@@ -127,7 +127,7 @@ app.post("/api/jobs", requireUser, async (req, res) => {
 function ownJob(req: Request, res: Response) {
   const job = getJob(String(req.params.id));
   if (!job || job.userId !== (res.locals.user as User).id) {
-    res.status(404).json({ error: "Not found" });
+    res.status(404).json({ error: "Não encontrado" });
     return undefined;
   }
   return job;
@@ -141,13 +141,13 @@ app.get("/api/jobs/:id", requireUser, (req, res) => {
 app.get("/api/jobs/:id/file", requireUser, (req, res) => {
   const job = ownJob(req, res);
   if (!job) return;
-  if (job.status !== "done" || !job.filePath) return void res.status(409).json({ error: "Not ready" });
+  if (job.status !== "done" || !job.filePath) return void res.status(409).json({ error: "Ainda não está pronto" });
   res.download(job.filePath, job.filename!);
 });
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
-  res.status(500).json({ error: "Server error" });
+  res.status(500).json({ error: "Erro no servidor" });
 });
 
 // ---------- Bootstrap first admin ----------

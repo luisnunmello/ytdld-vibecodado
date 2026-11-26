@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,11 +12,11 @@
 
     <section id="auth" hidden>
       <form id="login-form">
-        <h2>Sign in</h2>
-        <p id="auth-hint" class="hint">Use the personal link you were sent, or sign in below.</p>
-        <input id="username" placeholder="Username" autocomplete="username" required>
-        <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
-        <button>Sign in</button>
+        <h2>Entrar</h2>
+        <p id="auth-hint" class="hint">Use o link pessoal que você recebeu ou entre abaixo.</p>
+        <input id="username" placeholder="Usuário" autocomplete="username" required>
+        <input id="password" type="password" placeholder="Senha" autocomplete="current-password" required>
+        <button>Entrar</button>
         <p class="error" id="auth-error"></p>
       </form>
     </section>
@@ -24,12 +24,12 @@
     <section id="app" hidden>
       <header>
         <span id="who"></span>
-        <button id="logout" class="link">Sign out</button>
+        <button id="logout" class="link">Sair</button>
       </header>
 
       <form id="dl-form">
-        <input id="url" type="url" placeholder="Paste a YouTube link" required>
-        <button id="dl-btn">Convert</button>
+        <input id="url" type="url" placeholder="Cole um link do YouTube" required>
+        <button id="dl-btn">Converter</button>
       </form>
       <div id="progress" hidden>
         <div class="bar"><div id="bar-fill"></div></div>
@@ -38,20 +38,20 @@
       <p class="error" id="dl-error"></p>
 
       <details id="account">
-        <summary>Account</summary>
+        <summary>Conta</summary>
         <form id="pw-form">
-          <input id="pw-current" type="password" placeholder="Current password" autocomplete="current-password" hidden>
-          <input id="pw-new" type="password" placeholder="New password (8+ characters)" autocomplete="new-password" minlength="8" required>
-          <button id="pw-btn">Save password</button>
+          <input id="pw-current" type="password" placeholder="Senha atual" autocomplete="current-password" hidden>
+          <input id="pw-new" type="password" placeholder="Nova senha (mínimo 8 caracteres)" autocomplete="new-password" minlength="8" required>
+          <button id="pw-btn">Salvar senha</button>
         </form>
         <p id="pw-msg" class="hint"></p>
       </details>
 
       <details id="admin" hidden>
-        <summary>Guests</summary>
+        <summary>Convidados</summary>
         <form id="guest-form">
-          <input id="guest-name" placeholder="Guest name" required>
-          <button>Add guest</button>
+          <input id="guest-name" placeholder="Nome do convidado" required>
+          <button>Adicionar convidado</button>
         </form>
         <p class="error" id="admin-error"></p>
         <ul id="guests"></ul>

@@ -100,7 +100,7 @@ function run(job: Job, url: string) {
 
   p.on("error", () => {
     running--;
-    fail("yt-dlp is not installed on the server");
+    fail("O yt-dlp não está instalado no servidor");
   });
   p.on("close", async (code) => {
     running--;
@@ -112,13 +112,13 @@ function run(job: Job, url: string) {
         job.progress = 100;
         job.status = "done";
       } else if (code === 0) {
-        fail("Video skipped (longer than the allowed duration?)");
+        fail("Vídeo ignorado (mais longo que o permitido?)");
       } else {
         const last = errText.split("\n").reverse().find((l) => l.startsWith("ERROR"));
-        fail(last?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, "").slice(0, 200) || "Download failed");
+        fail(last?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, "").slice(0, 200) || "Falha no download");
       }
     } catch {
-      fail("Download failed");
+      fail("Falha no download");
     }
   });
 }

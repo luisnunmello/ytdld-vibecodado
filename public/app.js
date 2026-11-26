@@ -6,7 +6,7 @@ const api = async (path, method = "GET", body) => {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || "Request failed");
+  if (!r.ok) throw new Error(data.error || "Falha na requisição");
   return data;
 };
 
@@ -22,7 +22,7 @@ function showApp(user) {
   $("who").textContent = user.username;
   $("pw-current").hidden = !user.hasPassword;
   $("pw-current").required = user.hasPassword;
-  $("pw-btn").textContent = user.hasPassword ? "Change password" : "Set a password";
+  $("pw-btn").textContent = user.hasPassword ? "Alterar senha" : "Definir uma senha";
   $("admin").hidden = !user.isAdmin;
   if (user.isAdmin) loadAdmin();
 }
@@ -43,7 +43,7 @@ $("pw-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   try {
     await api("/password", "POST", { current: $("pw-current").value, next: $("pw-new").value });
-    $("pw-msg").textContent = "Password saved.";
+    $("pw-msg").textContent = "Senha salva.";
     $("pw-current").value = $("pw-new").value = "";
     const { user } = await api("/me");
     showApp(user);
@@ -62,7 +62,7 @@ $("dl-form").addEventListener("submit", async (e) => {
   $("dl-error").textContent = "";
   $("dl-btn").disabled = true;
   $("progress").hidden = false;
-  setProgress(0, "Starting…");
+  setProgress(0, "Iniciando…");
   try {
     const { id } = await api("/jobs", "POST", { url: $("url").value });
     await poll(id);
@@ -82,16 +82,16 @@ function setProgress(pct, text) {
 async function poll(id) {
   for (;;) {
     const j = await api("/jobs/" + id);
-    if (j.status === "error") throw new Error(j.error || "Download failed");
+    if (j.status === "error") throw new Error(j.error || "Falha no download");
     if (j.status === "done") {
-      setProgress(100, "Done: " + j.filename);
+      setProgress(100, "Pronto: " + j.filename);
       const a = document.createElement("a");
       a.href = `/api/jobs/${id}/file`;
       a.download = j.filename;
       a.click();
       return;
     }
-    setProgress(j.progress, j.status === "converting" ? "Converting to MP3…" : `Downloading… ${Math.round(j.progress)}%`);
+    setProgress(j.progress, j.status === "converting" ? "Convertendo para MP3…" : `Baixando… ${Math.round(j.progress)}%`);
     await new Promise((r) => setTimeout(r, 1000));
   }
 }
@@ -111,21 +111,21 @@ async function loadAdmin() {
   $("guests").replaceChildren(...guests.map((g) => {
     const li = document.createElement("li");
     const name = document.createElement("span");
-    name.textContent = g.username + (g.hasPassword ? " (has password)" : "");
+    name.textContent = g.username + (g.hasPassword ? " (tem senha)" : "");
     const actions = document.createElement("span");
     actions.className = "actions";
     actions.append(
-      button("Copy link", async () => {
+      button("Copiar link", async () => {
         await navigator.clipboard.writeText(`${location.origin}/?key=${g.linkToken}`);
         $("admin-error").textContent = "";
       }),
-      button("New link", async () => {
-        if (!confirm(`Replace ${g.username}'s link? The old link stops working and they are signed out.`)) return;
+      button("Novo link", async () => {
+        if (!confirm(`Substituir o link de ${g.username}? O link antigo deixa de funcionar e a pessoa será desconectada.`)) return;
         await api(`/guests/${g.id}/link`, "POST");
         loadAdmin();
       }),
-      button("Remove", async () => {
-        if (!confirm(`Remove ${g.username}?`)) return;
+      button("Remover", async () => {
+        if (!confirm(`Remover ${g.username}?`)) return;
         await api("/guests/" + g.id, "DELETE");
         loadAdmin();
       }),
