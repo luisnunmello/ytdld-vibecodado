@@ -167,5 +167,5 @@ await bootstrapAdmin();
 purgeExpired();
 setInterval(purgeExpired, 3600_000).unref();
 
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.PORT ?? 3039);
 app.listen(port, () => console.log(`Listening on :${port}`));
