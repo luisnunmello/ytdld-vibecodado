@@ -155,7 +155,7 @@ async function bootstrapAdmin() {
   const count = (db.prepare("SELECT COUNT(*) AS c FROM users").get() as { c: number }).c;
   if (count > 0) return;
   const username = process.env.ADMIN_USER ?? "admin";
-  let password = process.env.ADMIN_PASSWORD;
+  let password = process.env.ADMIN_PASSWORD || undefined; // compose passes "" when unset
   const generated = !password;
   password ??= randomBytes(12).toString("base64url");
   db.prepare("INSERT INTO users (username, pass_hash, is_admin, created_at) VALUES (?, ?, 1, ?)")
