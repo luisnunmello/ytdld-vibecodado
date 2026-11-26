@@ -6,7 +6,7 @@ import { db } from "./db.ts";
 import type { User } from "./db.ts";
 import {
   createSession, currentUser, destroySession, hashPassword, purgeExpired,
-  rateLimit, requireAdmin, requireUser, verifyPassword,
+  rateLimit, requireAdmin, requireUser, touchSession, verifyPassword,
 } from "./auth.ts";
 import { getJob, hasActiveJob, isBusy, parseYouTubeUrl, startJob } from "./downloader.ts";
 
@@ -30,13 +30,14 @@ app.use((req, res, next) => {
 
 app.use(express.static(fileURLToPath(new URL("../public", import.meta.url))));
 
-const publicUser = (u: User) => ({ id: u.id, username: u.username, isAdmin: !!u.is_admin });
+const publicUser = (u: User) => ({ id: u.id, username: u.username, isAdmin: !!u.is_admin, hasPassword: !!u.pass_hash });
 const valid = (s: unknown, min: number, max: number): s is string =>
   typeof s === "string" && s.length >= min && s.length <= max;
 
 // ---------- Auth ----------
 app.get("/api/me", (req, res) => {
   const u = currentUser(req);
+  if (u) touchSession(req, res);
   res.json({ user: u ? publicUser(u) : null });
 });
 
@@ -44,9 +45,18 @@ app.post("/api/login", rateLimit(), async (req, res) => {
   const { username, password } = req.body ?? {};
   if (!valid(username, 1, 64) || !valid(password, 1, 200)) return void res.status(400).json({ error: "Invalid credentials" });
   const u = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as User | undefined;
-  // Always hash-compare to keep timing similar for unknown users.
-  const ok = await verifyPassword(password, u?.pass_hash ?? "00:00");
+  const ok = await verifyPassword(password, u?.pass_hash ?? null);
   if (!u || !ok) return void res.status(401).json({ error: "Invalid username or password" });
+  createSession(res, u.id);
+  res.json({ user: publicUser(u) });
+});
+
+// Passwordless sign-in through a personal access link.
+app.post("/api/redeem", rateLimit(), (req, res) => {
+  const { key } = req.body ?? {};
+  if (!valid(key, 10, 100)) return void res.status(400).json({ error: "Invalid link" });
+  const u = db.prepare("SELECT * FROM users WHERE link_token = ?").get(key) as User | undefined;
+  if (!u) return void res.status(401).json({ error: "This link is no longer valid" });
   createSession(res, u.id);
   res.json({ user: publicUser(u) });
 });
@@ -56,74 +66,50 @@ app.post("/api/logout", (req, res) => {
   res.json({ ok: true });
 });
 
-app.post("/api/register", rateLimit(), async (req, res) => {
-  const { invite, username, password } = req.body ?? {};
-  if (!valid(invite, 1, 100)) return void res.status(400).json({ error: "Invite code required" });
-  if (!valid(username, 3, 32) || !/^[A-Za-z0-9_.-]+$/.test(username))
-    return void res.status(400).json({ error: "Username: 3-32 chars, letters/numbers/._-" });
-  if (!valid(password, 8, 200)) return void res.status(400).json({ error: "Password must be at least 8 characters" });
-
-  const hash = await hashPassword(password);
-  try {
-    db.exec("BEGIN IMMEDIATE");
-    const inv = db
-      .prepare("SELECT code FROM invites WHERE code = ? AND used_by IS NULL AND expires_at > ?")
-      .get(invite, Date.now());
-    if (!inv) {
-      db.exec("ROLLBACK");
-      return void res.status(400).json({ error: "Invalid or expired invite" });
-    }
-    const r = db
-      .prepare("INSERT INTO users (username, pass_hash, is_admin, created_at) VALUES (?, ?, 0, ?)")
-      .run(username, hash, Date.now());
-    const id = Number(r.lastInsertRowid);
-    db.prepare("UPDATE invites SET used_by = ?, used_at = ? WHERE code = ?").run(id, Date.now(), invite);
-    db.exec("COMMIT");
-    createSession(res, id);
-    res.json({ user: { id, username, isAdmin: false } });
-  } catch (e) {
-    try { db.exec("ROLLBACK"); } catch {}
-    const taken = String(e).includes("UNIQUE");
-    res.status(taken ? 409 : 500).json({ error: taken ? "Username already taken" : "Server error" });
-  }
-});
-
-// ---------- Admin: invites & users ----------
-app.get("/api/invites", requireUser, requireAdmin, (_req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT i.code, i.created_at, i.expires_at, i.used_at, u.username AS used_by
-       FROM invites i LEFT JOIN users u ON u.id = i.used_by ORDER BY i.created_at DESC LIMIT 100`,
-    )
-    .all();
-  res.json({ invites: rows });
-});
-
-app.post("/api/invites", requireUser, requireAdmin, (req, res) => {
-  const days = Math.min(30, Math.max(1, Number(req.body?.days) || 7));
-  const code = randomBytes(18).toString("base64url");
-  const now = Date.now();
-  db.prepare("INSERT INTO invites (code, created_by, created_at, expires_at) VALUES (?, ?, ?, ?)")
-    .run(code, (res.locals.user as User).id, now, now + days * 86_400_000);
-  res.json({ code });
-});
-
-app.delete("/api/invites/:code", requireUser, requireAdmin, (req, res) => {
-  db.prepare("DELETE FROM invites WHERE code = ? AND used_by IS NULL").run(req.params.code);
+// Set or change your own password (guests can add one as a fallback).
+app.post("/api/password", requireUser, rateLimit(), async (req, res) => {
+  const u = res.locals.user as User;
+  const { current, next } = req.body ?? {};
+  if (!valid(next, 8, 200)) return void res.status(400).json({ error: "Password must be at least 8 characters" });
+  if (u.pass_hash && !(valid(current, 1, 200) && (await verifyPassword(current, u.pass_hash))))
+    return void res.status(403).json({ error: "Current password is wrong" });
+  db.prepare("UPDATE users SET pass_hash = ? WHERE id = ?").run(await hashPassword(next), u.id);
   res.json({ ok: true });
 });
 
-app.get("/api/users", requireUser, requireAdmin, (_req, res) => {
+// ---------- Admin: guests ----------
+const newToken = () => randomBytes(24).toString("base64url");
+
+app.get("/api/guests", requireUser, requireAdmin, (_req, res) => {
   res.json({
-    users: db.prepare("SELECT id, username, is_admin AS isAdmin, created_at AS createdAt FROM users ORDER BY id").all(),
+    guests: db
+      .prepare("SELECT id, username, link_token AS linkToken, pass_hash IS NOT NULL AS hasPassword FROM users WHERE is_admin = 0 ORDER BY id")
+      .all(),
   });
 });
 
-app.delete("/api/users/:id", requireUser, requireAdmin, (req, res) => {
-  const me = res.locals.user as User;
+app.post("/api/guests", requireUser, requireAdmin, (req, res) => {
+  const { name } = req.body ?? {};
+  if (!valid(name, 2, 32) || !/^[A-Za-z0-9_.-]+$/.test(name))
+    return void res.status(400).json({ error: "Name: 2-32 chars, letters/numbers/._-" });
+  try {
+    db.prepare("INSERT INTO users (username, link_token, is_admin, created_at) VALUES (?, ?, 0, ?)").run(name, newToken(), Date.now());
+    res.json({ ok: true });
+  } catch {
+    res.status(409).json({ error: "That name is taken" });
+  }
+});
+
+// New link: the old one stops working and existing sessions are signed out.
+app.post("/api/guests/:id/link", requireUser, requireAdmin, (req, res) => {
   const id = Number(req.params.id);
-  if (id === me.id) return void res.status(400).json({ error: "You can't remove yourself" });
-  db.prepare("DELETE FROM users WHERE id = ?").run(id);
+  db.prepare("UPDATE users SET link_token = ? WHERE id = ? AND is_admin = 0").run(newToken(), id);
+  db.prepare("DELETE FROM sessions WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE is_admin = 0)").run(id);
+  res.json({ ok: true });
+});
+
+app.delete("/api/guests/:id", requireUser, requireAdmin, (req, res) => {
+  db.prepare("DELETE FROM users WHERE id = ? AND is_admin = 0").run(Number(req.params.id));
   res.json({ ok: true });
 });
 

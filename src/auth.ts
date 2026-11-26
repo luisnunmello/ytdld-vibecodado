@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import { db } from "./db.ts";
 import type { User } from "./db.ts";
 
-const SESSION_MS = 30 * 24 * 3600 * 1000;
+const SESSION_MS = 365 * 24 * 3600 * 1000;
 const COOKIE = "sid";
 const secure = process.env.COOKIE_SECURE === "true";
 
@@ -13,9 +13,9 @@ export async function hashPassword(pw: string): Promise<string> {
   return `${salt.toString("hex")}:${key.toString("hex")}`;
 }
 
-export async function verifyPassword(pw: string, stored: string): Promise<boolean> {
-  const [salt, key] = stored.split(":");
-  if (!salt || !key) return false;
+export async function verifyPassword(pw: string, stored: string | null): Promise<boolean> {
+  const [salt, key] = (stored ?? "00:00").split(":");
+  if (!salt || !key || !stored) { await derive(pw, Buffer.alloc(16)); return false; }
   const expected = Buffer.from(key, "hex");
   const actual = await derive(pw, Buffer.from(salt, "hex"));
   return expected.length === actual.length && timingSafeEqual(expected, actual);
@@ -31,6 +31,18 @@ const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export function createSession(res: Response, userId: number) {
   const token = randomBytes(32).toString("base64url");
   db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run(sha(token), userId, Date.now() + SESSION_MS);
+  setCookie(res, token);
+}
+
+/** Sliding expiry: every visit pushes the session (and cookie) a year out. */
+export function touchSession(req: Request, res: Response) {
+  const t = tokenOf(req);
+  if (!t) return;
+  db.prepare("UPDATE sessions SET expires_at = ? WHERE token_hash = ?").run(Date.now() + SESSION_MS, sha(t));
+  setCookie(res, t);
+}
+
+function setCookie(res: Response, token: string) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: "strict",

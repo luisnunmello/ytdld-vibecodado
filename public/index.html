@@ -12,11 +12,11 @@
 
     <section id="auth" hidden>
       <form id="login-form">
-        <h2 id="auth-title">Sign in</h2>
-        <input id="invite" placeholder="Invite code" autocomplete="off" hidden>
+        <h2>Sign in</h2>
+        <p id="auth-hint" class="hint">Use the personal link you were sent, or sign in below.</p>
         <input id="username" placeholder="Username" autocomplete="username" required>
         <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
-        <button id="auth-submit">Sign in</button>
+        <button>Sign in</button>
         <p class="error" id="auth-error"></p>
       </form>
     </section>
@@ -37,14 +37,24 @@
       </div>
       <p class="error" id="dl-error"></p>
 
+      <details id="account">
+        <summary>Account</summary>
+        <form id="pw-form">
+          <input id="pw-current" type="password" placeholder="Current password" autocomplete="current-password" hidden>
+          <input id="pw-new" type="password" placeholder="New password (8+ characters)" autocomplete="new-password" minlength="8" required>
+          <button id="pw-btn">Save password</button>
+        </form>
+        <p id="pw-msg" class="hint"></p>
+      </details>
+
       <details id="admin" hidden>
-        <summary>Admin</summary>
-        <h3>Invites</h3>
-        <button id="new-invite">Create invite (7 days)</button>
-        <p id="invite-link"></p>
-        <ul id="invites"></ul>
-        <h3>Users</h3>
-        <ul id="users"></ul>
+        <summary>Guests</summary>
+        <form id="guest-form">
+          <input id="guest-name" placeholder="Guest name" required>
+          <button>Add guest</button>
+        </form>
+        <p class="error" id="admin-error"></p>
+        <ul id="guests"></ul>
       </details>
     </section>
   </main>

@@ -17,3 +17,5 @@ details { margin-top: 2rem; border-top: 1px solid #8884; padding-top: 1rem; }
 ul { padding: 0; list-style: none; }
 li { display: flex; justify-content: space-between; gap: .5rem; padding: .3rem 0; font-size: .9rem; word-break: break-all; }
 li button { padding: .2rem .6rem; font-size: .8rem; }
+.hint { opacity: .7; font-size: .9rem; margin: .5rem 0 0; }
+li .actions { display: flex; gap: .3rem; flex-shrink: 0; }

@@ -10,24 +10,19 @@ const api = async (path, method = "GET", body) => {
   return data;
 };
 
-const inviteFromUrl = new URLSearchParams(location.search).get("invite");
-
-function showAuth() {
+function showAuth(msg = "") {
   $("app").hidden = true;
   $("auth").hidden = false;
-  if (inviteFromUrl) {
-    $("auth-title").textContent = "Create your account";
-    $("invite").hidden = false;
-    $("invite").value = inviteFromUrl;
-    $("auth-submit").textContent = "Register";
-    $("password").autocomplete = "new-password";
-  }
+  $("auth-error").textContent = msg;
 }
 
 function showApp(user) {
   $("auth").hidden = true;
   $("app").hidden = false;
   $("who").textContent = user.username;
+  $("pw-current").hidden = !user.hasPassword;
+  $("pw-current").required = user.hasPassword;
+  $("pw-btn").textContent = user.hasPassword ? "Change password" : "Set a password";
   $("admin").hidden = !user.isAdmin;
   if (user.isAdmin) loadAdmin();
 }
@@ -36,15 +31,24 @@ $("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("auth-error").textContent = "";
   try {
-    const body = { username: $("username").value, password: $("password").value };
-    const { user } = inviteFromUrl
-      ? await api("/register", "POST", { ...body, invite: $("invite").value })
-      : await api("/login", "POST", body);
-    history.replaceState(null, "", "/");
+    const { user } = await api("/login", "POST", { username: $("username").value, password: $("password").value });
     $("password").value = "";
     showApp(user);
   } catch (err) {
     $("auth-error").textContent = err.message;
+  }
+});
+
+$("pw-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/password", "POST", { current: $("pw-current").value, next: $("pw-new").value });
+    $("pw-msg").textContent = "Password saved.";
+    $("pw-current").value = $("pw-new").value = "";
+    const { user } = await api("/me");
+    showApp(user);
+  } catch (err) {
+    $("pw-msg").textContent = err.message;
   }
 });
 
@@ -93,47 +97,66 @@ async function poll(id) {
 }
 
 // ----- admin -----
-const fmt = (t) => new Date(t).toLocaleDateString();
+const button = (label, onclick) => {
+  const b = document.createElement("button");
+  b.textContent = label;
+  b.onclick = async () => {
+    try { await onclick(); } catch (err) { $("admin-error").textContent = err.message; }
+  };
+  return b;
+};
 
 async function loadAdmin() {
-  const [{ invites }, { users }] = await Promise.all([api("/invites"), api("/users")]);
-  const inv = $("invites");
-  inv.replaceChildren(...invites.map((i) => {
+  const { guests } = await api("/guests");
+  $("guests").replaceChildren(...guests.map((g) => {
     const li = document.createElement("li");
-    const span = document.createElement("span");
-    span.textContent = i.used_by ? `${i.code.slice(0, 6)}… used by ${i.used_by}` : `${i.code.slice(0, 6)}… expires ${fmt(i.expires_at)}`;
-    li.append(span);
-    if (!i.used_by) {
-      const b = document.createElement("button");
-      b.textContent = "Revoke";
-      b.onclick = async () => { await api("/invites/" + i.code, "DELETE"); loadAdmin(); };
-      li.append(b);
-    }
-    return li;
-  }));
-  $("users").replaceChildren(...users.map((u) => {
-    const li = document.createElement("li");
-    const span = document.createElement("span");
-    span.textContent = u.username + (u.isAdmin ? " (admin)" : "");
-    li.append(span);
-    if (!u.isAdmin) {
-      const b = document.createElement("button");
-      b.textContent = "Remove";
-      b.onclick = async () => { if (confirm(`Remove ${u.username}?`)) { await api("/users/" + u.id, "DELETE"); loadAdmin(); } };
-      li.append(b);
-    }
+    const name = document.createElement("span");
+    name.textContent = g.username + (g.hasPassword ? " (has password)" : "");
+    const actions = document.createElement("span");
+    actions.className = "actions";
+    actions.append(
+      button("Copy link", async () => {
+        await navigator.clipboard.writeText(`${location.origin}/?key=${g.linkToken}`);
+        $("admin-error").textContent = "";
+      }),
+      button("New link", async () => {
+        if (!confirm(`Replace ${g.username}'s link? The old link stops working and they are signed out.`)) return;
+        await api(`/guests/${g.id}/link`, "POST");
+        loadAdmin();
+      }),
+      button("Remove", async () => {
+        if (!confirm(`Remove ${g.username}?`)) return;
+        await api("/guests/" + g.id, "DELETE");
+        loadAdmin();
+      }),
+    );
+    li.append(name, actions);
     return li;
   }));
 }
 
-$("new-invite").addEventListener("click", async () => {
-  const { code } = await api("/invites", "POST", { days: 7 });
-  const link = `${location.origin}/?invite=${code}`;
-  $("invite-link").textContent = link;
-  navigator.clipboard?.writeText(link).catch(() => {});
-  loadAdmin();
+$("guest-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("admin-error").textContent = "";
+  try {
+    await api("/guests", "POST", { name: $("guest-name").value });
+    $("guest-name").value = "";
+    loadAdmin();
+  } catch (err) {
+    $("admin-error").textContent = err.message;
+  }
 });
 
 // ----- boot -----
-const { user } = await api("/me");
-user ? showApp(user) : showAuth();
+const key = new URLSearchParams(location.search).get("key");
+if (key) {
+  history.replaceState(null, "", "/"); // keep the link out of history and screenshots
+  try {
+    showApp((await api("/redeem", "POST", { key })).user);
+  } catch (err) {
+    showAuth(err.message);
+  }
+} else {
+  const { user } = await api("/me");
+  user ? showApp(user) : showAuth();
+}
