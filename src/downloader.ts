@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import type { ChildProcessByStdio } from "node:child_process";
+import type { Readable } from "node:stream";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -74,7 +76,17 @@ function run(job: Job, url: string) {
     "-P", job.dir,
     "--", url,
   ];
-  const p = spawn("yt-dlp", args, { stdio: ["ignore", "pipe", "pipe"] });
+  let p: ChildProcessByStdio<null, Readable, Readable>;
+  try {
+    p = spawn("yt-dlp", args, { stdio: ["ignore", "pipe", "pipe"] });
+  } catch (e) {
+    // spawn can throw synchronously (e.g. ENOEXEC for a wrong-architecture binary).
+    running--;
+    console.error("Could not start yt-dlp:", e);
+    job.status = "error";
+    job.error = "Não foi possível iniciar o yt-dlp no servidor";
+    return;
+  }
   let errText = "";
   let buf = "";
 
