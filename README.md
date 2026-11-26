@@ -24,5 +24,9 @@ Needs Node 24+, `yt-dlp` and `ffmpeg` on PATH.
 ADMIN_USER / ADMIN_PASSWORD (first start only), COOKIE_SECURE, TRUST_PROXY, PORT,
 MAX_DURATION_SECONDS (default 3600), MAX_CONCURRENT (default 2), DB_PATH.
 
+A ready-made nginx site config is in `deploy/nginx.conf` (HTTPS, rate limiting, proxy headers).
+With it, set `COOKIE_SECURE=true` and `TRUST_PROXY=true` in `.env`, and change the compose port to
+`"127.0.0.1:3000:3000"` so only nginx can reach the app.
+
 Put it behind HTTPS (and set COOKIE_SECURE=true) before exposing it to the internet.
 Only download content you have the right to.
