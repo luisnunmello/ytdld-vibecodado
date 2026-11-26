@@ -34,6 +34,7 @@ export const HEAVY_SECONDS = Number(process.env.HEAVY_SECONDS ?? 1200);
 const MAX_QUEUE_PER_USER = Number(process.env.MAX_QUEUE_PER_USER ?? 5);
 const FINISHED_TTL_MS = 30 * 60_000;
 const ROOT = join(tmpdir(), "ytmp3");
+const CACHE_DIR = join(tmpdir(), "yt-dlp-cache"); // home is read-only in the container
 
 const jobs = new Map<string, Job>();
 const isRunning = (j: Job) => j.status === "downloading" || j.status === "converting";
@@ -104,14 +105,17 @@ function fail(job: Job, msg: string) {
 }
 
 function errorFrom(text: string): string {
-  const last = text.split("\n").reverse().find((l) => l.startsWith("ERROR"));
-  return last?.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, "").slice(0, 200) || "Falha no download";
+  console.error("yt-dlp failed:\n" + text);
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean).reverse();
+  const err = lines.find((l) => l.startsWith("ERROR"));
+  if (err) return err.replace(/^ERROR:\s*(\[[^\]]+\]\s*)?/, "").slice(0, 200);
+  return lines[0]?.slice(0, 200) || "Falha no download";
 }
 
 /** Look up title and duration before queueing, so long videos can be handled separately. */
 function probe(job: Job) {
   const p = spawnYtDlp([
-    "--no-playlist", "--no-warnings", "--js-runtimes", "node",
+    "--no-playlist", "--no-warnings", "--cache-dir", CACHE_DIR, "--js-runtimes", "node",
     "--print", "%(.{title,duration,is_live})j", "--", job.url,
   ]);
   if (!p) return fail(job, "Não foi possível iniciar o yt-dlp no servidor");
@@ -155,7 +159,7 @@ function pump() {
 function run(job: Job) {
   job.status = "downloading";
   const p = spawnYtDlp([
-    "--no-playlist", "--no-warnings", "--newline",
+    "--no-playlist", "--no-warnings", "--cache-dir", CACHE_DIR, "--newline",
     "--progress-template", "download:PROG %(progress._percent_str)s",
     "--js-runtimes", "node",
     "--match-filter", `duration<=${MAX_DURATION}`,
