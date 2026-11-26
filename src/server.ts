@@ -8,7 +8,7 @@ import {
   createSession, currentUser, destroySession, hashPassword, purgeExpired,
   rateLimit, requireAdmin, requireUser, touchSession, verifyPassword,
 } from "./auth.ts";
-import { getJob, hasActiveJob, isBusy, parseYouTubeUrl, startJob } from "./downloader.ts";
+import { HEAVY_SECONDS, getJob, jobsOf, parseYouTubeUrl, queueFull, removeJob, startJob, view } from "./downloader.ts";
 
 const app = express();
 if (process.env.TRUST_PROXY) app.set("trust proxy", process.env.TRUST_PROXY === "true" ? true : process.env.TRUST_PROXY);
@@ -113,13 +113,16 @@ app.delete("/api/guests/:id", requireUser, requireAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------- Downloads ----------
+// ---------- Downloads / queue ----------
+app.get("/api/jobs", requireUser, (_req, res) => {
+  res.json({ jobs: jobsOf((res.locals.user as User).id).map(view), heavyMinutes: Math.round(HEAVY_SECONDS / 60) });
+});
+
 app.post("/api/jobs", requireUser, async (req, res) => {
   const user = res.locals.user as User;
   const url = parseYouTubeUrl(req.body?.url);
   if (!url) return void res.status(400).json({ error: "Digite um link válido do YouTube" });
-  if (hasActiveJob(user.id)) return void res.status(429).json({ error: "Você já tem um download em andamento" });
-  if (isBusy()) return void res.status(503).json({ error: "Servidor ocupado, tente novamente em instantes" });
+  if (queueFull(user.id)) return void res.status(429).json({ error: "Sua fila está cheia, aguarde ou cancele algum item" });
   const job = await startJob(user.id, url);
   res.json({ id: job.id });
 });
@@ -133,16 +136,19 @@ function ownJob(req: Request, res: Response) {
   return job;
 }
 
-app.get("/api/jobs/:id", requireUser, (req, res) => {
-  const job = ownJob(req, res);
-  if (job) res.json({ status: job.status, progress: job.progress, error: job.error, filename: job.filename });
-});
-
 app.get("/api/jobs/:id/file", requireUser, (req, res) => {
   const job = ownJob(req, res);
   if (!job) return;
   if (job.status !== "done" || !job.filePath) return void res.status(409).json({ error: "Ainda não está pronto" });
   res.download(job.filePath, job.filename!);
+});
+
+// Cancels the job if it is still running, and removes it and its file from the queue.
+app.delete("/api/jobs/:id", requireUser, (req, res) => {
+  const job = ownJob(req, res);
+  if (!job) return;
+  removeJob(job);
+  res.json({ ok: true });
 });
 
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {

@@ -25,6 +25,7 @@ function showApp(user) {
   $("pw-btn").textContent = user.hasPassword ? "Alterar senha" : "Definir uma senha";
   $("admin").hidden = !user.isAdmin;
   if (user.isAdmin) loadAdmin();
+  refreshQueue();
 }
 
 $("login-form").addEventListener("submit", async (e) => {
@@ -61,40 +62,84 @@ $("dl-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("dl-error").textContent = "";
   $("dl-btn").disabled = true;
-  $("progress").hidden = false;
-  setProgress(0, "Iniciando…");
   try {
-    const { id } = await api("/jobs", "POST", { url: $("url").value });
-    await poll(id);
+    await api("/jobs", "POST", { url: $("url").value });
+    $("url").value = "";
+    await refreshQueue();
   } catch (err) {
     $("dl-error").textContent = err.message;
-    $("progress").hidden = true;
   } finally {
     $("dl-btn").disabled = false;
   }
 });
 
-function setProgress(pct, text) {
-  $("bar-fill").style.width = pct + "%";
-  $("status").textContent = text;
+// ----- queue -----
+const statusText = (j) => {
+  switch (j.status) {
+    case "checking": return "Verificando…";
+    case "queued": return j.heavy ? "Na fila (arquivo grande: baixa sozinho)" : "Na fila";
+    case "downloading": return `Baixando… ${Math.round(j.progress)}%`;
+    case "converting": return "Convertendo para MP3…";
+    case "done": return "Pronto";
+    default: return j.error || "Falha no download";
+  }
+};
+
+function renderJob(j) {
+  const li = document.createElement("li");
+  li.className = "job";
+  const row = document.createElement("div");
+  row.className = "row";
+  const title = document.createElement("span");
+  title.textContent = j.title || "Vídeo do YouTube";
+  const actions = document.createElement("span");
+  actions.className = "actions";
+  if (j.status === "done") {
+    const a = document.createElement("a");
+    a.href = `/api/jobs/${j.id}/file`;
+    a.download = j.filename;
+    a.textContent = "Baixar";
+    a.className = "btn";
+    actions.append(a);
+  }
+  const active = !["done", "error"].includes(j.status);
+  const del = document.createElement("button");
+  del.textContent = active ? "Cancelar" : "Remover";
+  del.onclick = async () => {
+    del.disabled = true;
+    try { await api("/jobs/" + j.id, "DELETE"); } catch (err) { $("dl-error").textContent = err.message; }
+    refreshQueue();
+  };
+  actions.append(del);
+  row.append(title, actions);
+
+  const status = document.createElement("small");
+  status.textContent = statusText(j);
+  if (j.status === "error") status.className = "error";
+  li.append(row, status);
+  if (j.status === "downloading" || j.status === "converting") {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("div");
+    fill.id = "";
+    fill.className = "fill";
+    fill.style.width = (j.status === "converting" ? 100 : j.progress) + "%";
+    bar.append(fill);
+    li.append(bar);
+  }
+  return li;
 }
 
-async function poll(id) {
-  for (;;) {
-    const j = await api("/jobs/" + id);
-    if (j.status === "error") throw new Error(j.error || "Falha no download");
-    if (j.status === "done") {
-      setProgress(100, "Pronto: " + j.filename);
-      const a = document.createElement("a");
-      a.href = `/api/jobs/${id}/file`;
-      a.download = j.filename;
-      a.click();
-      return;
-    }
-    setProgress(j.progress, j.status === "converting" ? "Convertendo para MP3…" : `Baixando… ${Math.round(j.progress)}%`);
-    await new Promise((r) => setTimeout(r, 1000));
-  }
+async function refreshQueue() {
+  try {
+    const { jobs, heavyMinutes } = await api("/jobs");
+    $("queue").replaceChildren(...jobs.map(renderJob));
+    $("queue-hint").textContent = jobs.length
+      ? `Vídeos com mais de ${heavyMinutes} min são considerados grandes e baixam um de cada vez. Arquivos prontos ficam disponíveis por 30 min.`
+      : "";
+  } catch { /* session may have expired; the next /me check handles it */ }
 }
+setInterval(() => { if (!$("app").hidden && !document.hidden) refreshQueue(); }, 1500);
 
 // ----- admin -----
 const button = (label, onclick) => {

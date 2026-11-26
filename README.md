@@ -22,7 +22,8 @@ Needs Node 24+, `yt-dlp` and `ffmpeg` on PATH.
 
 ## Config (env)
 ADMIN_USER / ADMIN_PASSWORD (first start only), COOKIE_SECURE, TRUST_PROXY, PORT,
-MAX_DURATION_SECONDS (default 3600), MAX_CONCURRENT (default 2), DB_PATH.
+MAX_DURATION_SECONDS (default 3600), MAX_CONCURRENT (default 2), HEAVY_SECONDS (default 1200:
+longer videos download one at a time), MAX_QUEUE_PER_USER (default 5), DB_PATH.
 
 A ready-made nginx site config is in `deploy/nginx.conf` (plain HTTP reverse proxy; run `certbot --nginx` afterwards to add HTTPS).
 With it, set `COOKIE_SECURE=true` and `TRUST_PROXY=true` in `.env`, and change the compose port to
